@@ -1,0 +1,4 @@
+web-app/node_modules/
+pg_data/
+.DS_Store
+Thumbs.db

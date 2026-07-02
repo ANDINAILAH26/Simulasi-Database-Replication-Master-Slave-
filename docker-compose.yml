@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  db-master:
+    image: postgres:15-alpine
+    container_name: postgres_master
+    environment:
+      POSTGRES_DB: mydb
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_HOST_AUTH_METHOD: md5
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./init-master.sh:/docker-entrypoint-initdb.d/init-master.sh
+    command: |
+      postgres 
+      -c wal_level=replica 
+      -c max_wal_senders=5 
+      -c max_replication_slots=5
+      -c hot_standby=on
+
+  db-slave:
+    image: postgres:15-alpine
+    container_name: postgres_slave
+    user: postgres
+    depends_on:
+      - db-master
+    environment:
+      PGPASSWORD: mypassword
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./init-slave.sh:/usr/local/bin/init-slave.sh
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-slave.sh"]
+
+  web-app:
+    image: node:18-alpine
+    container_name: node_web_app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web-app:/usr/src/app
+    working_dir: /usr/src/app
+    command: sh -c "npm install && node server.js"
+    depends_on:
+      - db-master
+      - db-slave
